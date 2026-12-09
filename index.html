@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>Fake Job Posting Detector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#FFF6EC; --surface:#FFFFFF; --surface2:#FFEDD5; --surface3:#FEF3C7;
+    --ink:#211712; --muted:#6B5D54; --line:#F3D9BE; --line-strong:#FDBA74;
+    --red:#DC2626; --red-dark:#991B1B; --red-deep:#7F1D1D; --red-soft:#FEF2F2; --red-mid:#EF4444;
+    --amber:#92400E; --amber-bright:#D97706; --amber-mid:#F59E0B; --amber-soft:#FEF3C7;
+    --orange:#EA580C;
+    --green:#15803D; --green-soft:#DCFCE7;
+    --shadow:0 16px 40px rgba(153,27,27,.10); --shadow-sm:0 6px 20px rgba(153,27,27,.07);
+    --radius:20px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:'Manrope',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased;background-image:radial-gradient(rgba(220,38,38,.05) 1px,transparent 1px);background-size:26px 26px}
+  h1,h2,h3{font-family:'Sora','Manrope',system-ui,sans-serif}
+  button,input,textarea{font:inherit}
+  button,[role="button"],summary,input:not([type="checkbox"]){min-height:44px}
+  a{color:var(--red);font-weight:700}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 72px}
+
+  /* Top strip */
+  .topstrip{display:flex;flex-wrap:wrap;gap:8px;padding:18px 0 0}
+  .chip{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1.5px solid var(--line-strong);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:800;box-shadow:var(--shadow-sm)}
+  .chip i{width:8px;height:8px;border-radius:50%;background:var(--amber-mid);display:block}
+  .chip.warn i{background:var(--red)} .chip.safe i{background:var(--green)}
+
+  /* Hero — LIGHT warning panel, hazard stripe + big shield */
+  .hero-panel{margin-top:16px;background:linear-gradient(135deg,#FFFFFF 0%,#FFFBEB 55%,#FFF1E6 100%);color:var(--ink);border:2px solid var(--red);border-radius:28px;padding:0 36px 30px;position:relative;overflow:hidden;box-shadow:0 24px 55px rgba(220,38,38,.16)}
+  .hero-panel::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;background:repeating-linear-gradient(45deg,var(--red) 0 18px,var(--amber-mid) 18px 36px);pointer-events:none}
+  .hero-panel::after{content:"";position:absolute;right:-90px;bottom:-110px;width:360px;height:360px;border-radius:50%;border:60px solid rgba(245,158,11,.14);pointer-events:none}
+  .hero{position:relative;z-index:1;display:grid;grid-template-columns:1.08fr .92fr;gap:32px;align-items:center;padding-top:38px}
+  .hero-eyebrow{display:inline-flex;align-items:center;gap:8px;background:var(--red);border:1px solid var(--red-dark);color:#FFF7ED;padding:7px 13px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;box-shadow:0 8px 18px rgba(220,38,38,.28)}
+  .hero h1{font-size:clamp(40px,5.8vw,64px);line-height:.98;letter-spacing:-.03em;margin:16px 0 16px;font-weight:800;color:var(--ink)}
+  .hero h1 em{font-style:normal;color:var(--green);text-decoration:underline;text-decoration-color:#86EFAC;text-decoration-thickness:6px;text-underline-offset:5px}
+  .hero h1 .fake-word{color:var(--red);text-decoration:none;border-bottom:7px solid var(--amber-mid);background:linear-gradient(transparent 62%,#FDE68A 62%)}
+  .hero p{color:#57493F;font-size:16.5px;margin:0;max-width:58ch;line-height:1.65}
+  .hero p b{color:var(--red-dark)}
+  .hero-shield{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .shield-stage{position:relative;width:264px;height:264px;display:grid;place-items:center}
+  .shield-stage .ring{position:absolute;inset:0;border-radius:50%;border:3px dashed rgba(220,38,38,.45)}
+  .shield-stage .ring2{position:absolute;inset:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FEF3C7,#FFEDD5);border:2px solid var(--line-strong)}
+  @media (prefers-reduced-motion: no-preference){
+    .shield-stage .ring{animation:spin 26s linear infinite}
+    .shield-float{animation:floaty 4.5s ease-in-out infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  }
+  .shield-caption{font-size:13px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--red-dark);text-align:center;background:var(--amber-soft);border:1.5px solid var(--amber-mid);padding:7px 14px;border-radius:999px}
+  .hero-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;position:relative;z-index:1;margin-top:28px}
+  .stat{background:#fff;border:1.5px solid var(--line);border-top:5px solid var(--amber-mid);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow-sm)}
+  .stat b{font-family:'IBM Plex Mono',monospace;font-size:27px;display:block;line-height:1;letter-spacing:-.02em;color:var(--ink)}
+  .stat span{font-size:13px;color:var(--muted);font-weight:600;line-height:1.45;display:block;margin-top:6px}
+  .stat span strong{color:var(--ink)}
+  .stat.red{border-top-color:var(--red)} .stat.red b{color:var(--red)}
+  .stat.teal{border-top-color:var(--green)} .stat.teal b{color:var(--green)}
+  .stat.amber{border-top-color:var(--amber-mid)} .stat.amber b{color:var(--amber-bright)}
+  @media(max-width:820px){.hero{grid-template-columns:1fr}.hero-panel{padding:0 20px 22px}.shield-stage{width:210px;height:210px}.hero-stats{grid-template-columns:1fr}}
+
+  .section-label{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;font-weight:900;color:var(--red);margin:40px 0 6px;display:flex;align-items:center;gap:10px;font-family:'Sora',sans-serif}
+  .section-label::after{content:"";height:2px;background:repeating-linear-gradient(90deg,var(--amber-mid) 0 10px,transparent 10px 18px);flex:1;opacity:.6}
+  .section-sub{color:var(--muted);font-size:14.5px;margin:0 0 14px;max-width:70ch}
+
+  /* Samples */
+  .samples{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media(max-width:900px){.samples{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.samples{grid-template-columns:1fr}}
+  .sample{text-align:left;background:var(--surface);border:1.5px solid var(--line);border-radius:20px;padding:0 18px 18px;cursor:pointer;transition:transform .18s, box-shadow .18s, border-color .18s;width:100%;box-shadow:var(--shadow-sm);position:relative;overflow:hidden;color:var(--ink)}
+  .sample::before{content:"";position:absolute;left:0;top:0;right:0;height:7px;background:var(--line)}
+  .sample.genuine::before{background:linear-gradient(90deg,#22C55E,#15803D)} .sample.fee::before{background:repeating-linear-gradient(45deg,#DC2626 0 12px,#F59E0B 12px 24px)} .sample.wfh::before{background:linear-gradient(90deg,#F59E0B,#EA580C)} .sample.imp::before{background:linear-gradient(90deg,#991B1B,#DC2626)} .sample.task::before{background:linear-gradient(90deg,#EA580C,#DC2626)} .sample.susp::before{background:linear-gradient(90deg,#FBBF24,#F59E0B)}
+  .sample-visual{display:flex;align-items:center;gap:12px;margin:18px 0 12px}
+  .sample-icon{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:0 0 auto;color:#fff;box-shadow:0 8px 16px rgba(153,27,27,.18)}
+  .sample-icon svg{width:24px;height:24px}
+  .si-green{background:linear-gradient(135deg,#22C55E,#15803D)} .si-red{background:linear-gradient(135deg,#EF4444,#991B1B)} .si-violet{background:linear-gradient(135deg,#F59E0B,#EA580C)} .si-blue{background:linear-gradient(135deg,#DC2626,#7F1D1D)} .si-pink{background:linear-gradient(135deg,#EA580C,#B91C1C)} .si-amber{background:linear-gradient(135deg,#FBBF24,#D97706)}
+  .sample-score{margin-left:auto;text-align:right}
+  .sample-score b{font-family:'IBM Plex Mono',monospace;font-size:19px;line-height:1;display:block}
+  .sample-score span{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+  .sample-meter{height:7px;background:var(--surface2);border-radius:999px;overflow:hidden;margin-top:12px}
+  .sample-meter i{display:block;height:100%;border-radius:999px}
+  .sample:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:var(--red)}
+  .sample .tag{display:inline-flex;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}
+  .tag.g{background:var(--green-soft);color:var(--green)} .tag.s{background:var(--amber-soft);color:var(--amber)} .tag.f{background:var(--red-soft);color:var(--red)} .tag.p{background:var(--amber-soft);color:var(--amber)} .tag.b{background:var(--red-soft);color:var(--red-dark)} .tag.pk{background:#FFEDD5;color:var(--orange)}
+  .sample h3{margin:0 0 5px;font-size:16.5px;line-height:1.3;letter-spacing:-.01em}
+  .sample p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.55}
+  .sample .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .sample .meta span{font-size:11.5px;font-weight:700;background:var(--surface3);padding:3px 8px;border-radius:999px}
+  .sample .try{margin-top:14px;font-weight:900;color:var(--red);font-size:13.5px;display:flex;justify-content:space-between;align-items:center}
+  .sample .try b{font-family:'IBM Plex Mono',monospace;font-size:12px;background:var(--red-soft);color:var(--red);padding:4px 8px;border-radius:999px}
+
+  /* Analyzer */
+  .analyzer{display:grid;grid-template-columns:1.02fr .98fr;gap:18px;margin-top:8px;align-items:start}
+  @media(max-width:920px){.analyzer{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1.5px solid var(--line);border-radius:22px;padding:24px;box-shadow:var(--shadow)}
+  .card h2{margin:0 0 4px;font-size:21px;letter-spacing:-.02em;font-weight:900}
+  .card .sub{color:var(--muted);font-size:14px;margin:0 0 18px;line-height:1.6}
+  label{font-size:12.5px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;display:block;margin:16px 0 6px;color:var(--ink)}
+  label:first-of-type{margin-top:0}
+  input,textarea{width:100%;border:1.5px solid var(--line);background:#FFFCF7;color:var(--ink);border-radius:12px;padding:12px 13px;outline:none;font-size:15px}
+  input:focus,textarea:focus{border-color:var(--red);background:var(--surface);box-shadow:0 0 0 3px var(--amber-soft)}
+  textarea{resize:vertical;min-height:160px;line-height:1.6}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.row2{grid-template-columns:1fr}}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+  .btn{border:0;border-radius:999px;padding:13px 22px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:15px}
+  .btn-primary{background:linear-gradient(90deg,#DC2626,#EA580C);color:#fff;flex:1;min-width:190px;box-shadow:0 10px 24px rgba(220,38,38,.30)}
+  .btn-primary:hover{filter:brightness(1.07)}
+  .btn-ghost{background:var(--surface2);color:var(--ink);border:1px solid var(--line-strong)}
+  .hint{font-size:13px;color:var(--muted);margin-top:12px;line-height:1.6;background:var(--amber-soft);border:1px solid #FDE68A;border-radius:12px;padding:12px 14px}
+  .hint b{color:var(--red-dark)}
+
+  /* Result dashboard */
+  .result-empty{text-align:center;padding:42px 12px;color:var(--muted)}
+  .result-empty .shield{width:88px;height:88px;margin:0 auto 14px;background:linear-gradient(135deg,#DC2626,#F59E0B);border-radius:22px;display:grid;place-items:center;box-shadow:0 14px 30px rgba(220,38,38,.30)}
+  .result-empty .shield svg{width:46px;height:46px}
+  .verdict-head{display:flex;gap:22px;align-items:center;flex-wrap:wrap;background:linear-gradient(180deg,var(--amber-soft),transparent);border:1.5px solid var(--line-strong);border-radius:18px;padding:18px}
+  .gauge{width:188px;height:188px;flex:0 0 auto;position:relative;filter:drop-shadow(0 10px 22px rgba(153,27,27,.16))}
+  .gauge svg{transform:rotate(-90deg);width:188px;height:188px}
+  .gauge .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .gauge .num b{font-family:'IBM Plex Mono',monospace;font-size:52px;line-height:1;letter-spacing:-.03em}
+  .gauge .num span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:900;margin-top:5px}
+  .gauge .num small{font-size:12px;color:var(--muted);font-weight:700;margin-top:2px}
+  @media(max-width:560px){.gauge{width:168px;height:168px}.gauge svg{width:168px;height:168px}.gauge .num b{font-size:46px}}
+  .verdict-badge{display:inline-flex;padding:6px 13px;border-radius:999px;font-weight:900;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+  .vb-genuine{background:var(--green-soft);color:var(--green)} .vb-suspicious{background:var(--amber-soft);color:var(--amber)} .vb-fake{background:var(--red);color:#fff}
+  .verdict-title{font-size:25px;font-weight:900;letter-spacing:-.02em;margin:9px 0 5px;line-height:1.15}
+  .verdict-desc{color:var(--muted);font-size:14.5px;margin:0;line-height:1.6}
+
+  /* KPI dashboard */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 0}
+  @media(max-width:640px){.kpis{grid-template-columns:1fr 1fr}}
+  .kpi{background:#FFFCF7;border:1px solid var(--line);border-radius:14px;padding:12px}
+  .kpi span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:900;color:var(--muted);display:block}
+  .kpi b{font-size:18px;line-height:1.2;display:block;margin-top:4px;letter-spacing:-.01em}
+  .kpi small{font-size:12px;color:var(--muted);line-height:1.4;display:block;margin-top:2px}
+  .kpi b.red{color:var(--red)} .kpi b.green{color:var(--green)} .kpi b.amber{color:var(--amber-bright)}
+
+  /* Meter */
+  .meter-wrap{margin:20px 0 0;position:relative}
+  .meter{height:16px;background:var(--surface2);border-radius:999px;overflow:visible;display:flex;position:relative;box-shadow:inset 0 1px 3px rgba(153,27,27,.14)}
+  .meter i{display:block;height:100%}
+  .meter-marker{position:absolute;top:-5px;width:3px;height:24px;background:var(--ink);border-radius:999px;transform:translateX(-50%);transition:left .7s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 0 3px var(--surface)}
+  .meter-marker::after{content:"▲";position:absolute;top:20px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--ink)}
+  .meter-labels{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);font-weight:800;margin-top:10px}
+  .meter-labels b{color:var(--ink)}
+
+  /* Why box */
+  .why-box{margin-top:20px;background:linear-gradient(120deg,#FEF3C7,#FEF2F2);border:1.5px solid var(--line-strong);border-radius:16px;padding:16px 18px}
+  .why-box h3{margin:0 0 6px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--red)}
+  .why-box p{margin:0;font-size:14.5px;line-height:1.65}
+  .why-box p b{color:var(--ink)}
+
+  /* Contribution breakdown */
+  .breakdown{margin-top:22px}
+  .breakdown h3{margin:0 0 4px;font-size:16px;font-weight:900}
+  .breakdown p{margin:0 0 14px;color:var(--muted);font-size:13.5px}
+  .contrib{display:grid;gap:10px}
+  .contrib-row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center}
+  .contrib-row .label{font-size:13.5px;font-weight:700;line-height:1.35}
+  .contrib-row .pts{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:13px;white-space:nowrap}
+  .bar-track{grid-column:1/-1;height:8px;background:var(--surface2);border-radius:999px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:999px;transition:width .7s ease}
+  .bar-fill.red{background:linear-gradient(90deg,#EF4444,#EA580C)} .bar-fill.amber{background:linear-gradient(90deg,#F59E0B,#EA580C)} .bar-fill.green{background:linear-gradient(90deg,#22C55E,#15803D)}
+
+  /* Flags */
+  .flags{margin-top:22px;display:grid;gap:10px}
+  .flags h3{margin:0;font-size:16px}
+  .flag{border-radius:14px;padding:14px 14px 14px 16px;display:flex;gap:12px;align-items:flex-start;border:1px solid transparent}
+  .flag.red{background:var(--red-soft);border-color:#FECACA} .flag.amber{background:var(--amber-soft);border-color:#FDE68A} .flag.green{background:var(--green-soft);border-color:#BBF7D0}
+  .flag .icon{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-weight:900;flex:0 0 auto;background:var(--surface);box-shadow:var(--shadow-sm)}
+  .flag .icon svg{width:20px;height:20px}
+  .flag.red .icon{color:var(--red);background:#fff} .flag.amber .icon{color:var(--amber-bright);background:#fff} .flag.green .icon{color:var(--green);background:#fff}
+  .flag h4{margin:0;font-size:15px;line-height:1.3}
+  .flag p{margin:3px 0 0;font-size:13.5px;color:var(--muted);line-height:1.55}
+  .flag .pts{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:13px;white-space:nowrap;padding-top:2px}
+  .flag.red .pts{color:var(--red)} .flag.green .pts{color:var(--green)} .flag.amber .pts{color:var(--amber)}
+
+  /* Checklist */
+  .checklist-box{margin-top:20px;border:2px solid var(--line-strong);border-radius:16px;padding:18px;background:#FFFCF7}
+  .checklist-box h3{margin:0 0 4px;font-size:16px;font-weight:900;display:flex;gap:8px;align-items:center}
+  .checklist-box>p{margin:0 0 14px;color:var(--muted);font-size:13.5px}
+  .checklist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .checklist li{display:flex;gap:11px;align-items:flex-start;font-size:14.5px;line-height:1.55;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+  .checklist li .box{width:22px;height:22px;border-radius:6px;flex:0 0 auto;display:grid;place-items:center;font-size:13px;font-weight:900;margin-top:1px}
+  .checklist li.safe .box{background:var(--green-soft);color:var(--green);border:1.5px solid var(--green)}
+  .checklist li.warn .box{background:var(--amber-soft);color:var(--amber);border:1.5px solid var(--amber-bright)}
+  .checklist li.danger .box{background:var(--red-soft);color:var(--red);border:1.5px solid var(--red)}
+  .checklist li b{color:var(--ink)}
+  .report-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .report-links a{display:inline-flex;padding:8px 12px;border-radius:999px;background:var(--red-soft);border:1.5px solid #FECACA;font-size:13px;text-decoration:none}
+  .report-links a:hover{border-color:var(--red)}
+
+  .recommend{margin-top:16px;border-radius:14px;padding:14px 16px;font-size:14.5px;line-height:1.6}
+  .recommend.safe{background:var(--green-soft)} .recommend.warn{background:var(--amber-soft)} .recommend.danger{background:var(--red-soft);border:1.5px solid #FECACA}
+  .recommend b{display:block;margin-bottom:2px}
+
+  /* Steps / tables */
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  @media(max-width:900px){.steps{grid-template-columns:1fr 1fr}} @media(max-width:520px){.steps{grid-template-columns:1fr}}
+  .step{background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow-sm);position:relative;overflow:hidden}
+  .step::before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:repeating-linear-gradient(45deg,#DC2626 0 10px,#F59E0B 10px 20px)}
+  .step .n{font-family:'IBM Plex Mono',monospace;font-weight:700;color:var(--red);font-size:12px;letter-spacing:.08em}
+  .step h3{margin:8px 0 6px;font-size:16px} .step p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+  @media(max-width:820px){.grid2{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.5}
+  th{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  td:first-child{font-weight:700}
+  .score-table td:last-child{font-family:'IBM Plex Mono',monospace;font-weight:700;text-align:right;white-space:nowrap}
+  .dashboard-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:22px}
+  @media(max-width:820px){.dashboard-strip{grid-template-columns:1fr 1fr}}
+  .dash-card{background:#fff;border:1.5px solid var(--line-strong);color:var(--ink);border-radius:16px;padding:14px;box-shadow:var(--shadow-sm)}
+  .dash-card b{font-family:'IBM Plex Mono',monospace;font-size:21px;display:block;color:var(--red)}
+  .dash-card span{font-size:12.5px;color:var(--muted);line-height:1.4;display:block;margin-top:4px}
+
+  .pitch{background:linear-gradient(120deg,#FEF3C7,#FFF7ED);color:var(--ink);border:2px solid var(--amber-mid);border-radius:20px;padding:24px;margin-top:18px;position:relative;overflow:hidden}
+  .pitch::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:repeating-linear-gradient(45deg,var(--red) 0 16px,var(--amber-mid) 16px 32px)}
+  .pitch h3{color:var(--red-dark)}
+  .pitch h3{margin:6px 0 8px;font-size:18px} .pitch p{margin:0;font-size:15.5px;line-height:1.65;color:#57493F}
+  .pitch .btn{margin-top:16px;background:var(--red);color:#fff;box-shadow:0 10px 22px rgba(220,38,38,.28)}
+  details{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:4px 18px;margin-top:10px}
+  summary{cursor:pointer;font-weight:800;padding:12px 0;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";font-size:22px;color:var(--red);line-height:1}
+  details[open ] summary::after{content:"−"}
+  details p{color:var(--muted);font-size:14.5px;margin:0 0 16px;line-height:1.65}
+  details p b, details li b{color:var(--ink)}
+  details ul{color:var(--muted);font-size:14.5px;margin:0 0 16px;padding-left:20px;line-height:1.65}
+  footer{margin-top:44px;padding-top:20px;border-top:2px solid var(--line-strong);color:var(--muted);font-size:13.5px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;line-height:1.6}
+  .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom, 0px), 0px));transform:translateX(-50%) translateY(20px);background:var(--red-dark);color:#FFF7ED;padding:11px 18px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:20;box-shadow:var(--shadow)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topstrip" aria-label="How this detector works">
+    <span class="chip safe"><i></i> Rule-based detector — not a trained ML model</span>
+    <span class="chip"><i></i> 13 fraud signals checked</span>
+    <span class="chip"><i></i> Runs 100% in your browser</span>
+    <span class="chip warn"><i></i> No API key · No data leaves this page</span>
+  </div>
+
+  <div class="hero-panel">
+    <header class="hero">
+      <div>
+        <span class="hero-eyebrow"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5"/></svg> Shield-verified · Rule-based</span>
+        <h1>Is this job <em>real</em> —<br>or a <span class="fake-word">scam?</span></h1>
+        <p>Paste any job posting and get a <b>0–100 risk score</b> with a full breakdown: which signals fired, how much each one contributed, why the verdict was given, and exactly what to do next. Built for students who get offers on WhatsApp, Telegram and job portals.</p>
+        <div class="dashboard-strip">
+          <div class="dash-card"><b>13</b><span>fraud signals scanned on every posting</span></div>
+          <div class="dash-card"><b>0–100</b><span>risk score — higher = more likely fake</span></div>
+          <div class="dash-card"><b>3</b><span>verdicts: Genuine · Suspicious · Fake</span></div>
+          <div class="dash-card"><b>&lt;1s</b><span>instant analysis, right in the browser</span></div>
+        </div>
+      </div>
+      <div class="hero-shield" aria-hidden="true">
+        <div class="shield-stage">
+          <div class="ring"></div><div class="ring2"></div>
+          <svg class="shield-float" width="152" height="152" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="shieldGrad" x1="0" y1="0" x2="24" y2="24"><stop offset="0" stop-color="#F59E0B"/><stop offset=".55" stop-color="#EA580C"/><stop offset="1" stop-color="#DC2626"/></linearGradient></defs><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z" fill="url(#shieldGrad)" opacity=".95"/><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z" stroke="url(#shieldGrad)" stroke-width="1.6" stroke-linejoin="round"/><path d="m8.8 11.6 2.2 2.2 4.4-5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="shield-caption">13 signals · One clear verdict</div>
+      </div>
+    </header>
+    <div class="hero-stats">
+      <div class="stat red"><b>+30</b><span><strong>Highest weight</strong> — asking for money / fee. Legit employers never charge to join.</span></div>
+      <div class="stat teal"><b>−28</b><span><strong>Max genuine bonus</strong> — company email, detailed JD, real process &amp; website can pull a score down.</span></div>
+      <div class="stat amber"><b>66+</b><span><strong>Fake threshold</strong> — score 66–100 is treated as almost certainly fake. Don’t engage.</span></div>
+      <div class="stat"><b>100 / 0</b><span><strong>Test it:</strong> fee-fraud sample hits 100/100, genuine sample hits 0/100 — try both below.</span></div>
+    </div>
+  </div>
+
+  <p class="section-label">Samples — one-tap load &amp; analyse</p>
+  <p class="section-sub">Six postings, six different patterns. Tap any card and the form fills + analysis runs instantly. Compare how the score and breakdown change.</p>
+  <div class="samples">
+    <button class="sample genuine" onclick="loadSample('genuine')">
+      <div class="sample-visual"><span class="sample-icon si-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5"/></svg></span><span class="tag g">Genuine</span><span class="sample-score"><b style="color:var(--green)">0</b><span>/ 100 risk</span></span></div>
+      <h3>Data Analyst — NexGen Analytics</h3>
+      <p>Pune hybrid · ₹4.5–6.5 LPA · company-domain email, detailed JD, interview process, no fee.</p>
+      <div class="sample-meter"><i style="width:4%;background:linear-gradient(90deg,#22C55E,#14B8A6)"></i></div>
+      <div class="meta"><span>Company email</span><span>Detailed JD</span><span>Office + website</span></div>
+      <div class="try"><span>Load &amp; analyse →</span><b>GENUINE</b></div>
+    </button>
+
+    <button class="sample fee" onclick="loadSample('fake')">
+      <div class="sample-visual"><span class="sample-icon si-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="M12 8v5M12 16.5v.5"/></svg></span><span class="tag f">Fee fraud</span><span class="sample-score"><b style="color:var(--red)">100</b><span>/ 100 risk</span></span></div>
+      <h3>Data Entry — Earn ₹45,000 / week</h3>
+      <p>Registration fee on UPI, no interview, asks for Aadhaar, PAN &amp; bank details on Telegram.</p>
+      <div class="sample-meter"><i style="width:100%;background:linear-gradient(90deg,#EF4444,#F97316)"></i></div>
+      <div class="meta"><span>Fee demand</span><span>Documents upfront</span><span>Guaranteed selection</span></div>
+      <div class="try"><span>Load &amp; analyse →</span><b>FAKE</b></div>
+    </button>
+
+    <button class="sample wfh" onclick="loadSample('wfh')">
+      <div class="sample-visual"><span class="sample-icon si-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></span><span class="tag p">WFH scam</span><span class="sample-score"><b style="color:#D97706">High</b><span>risk</span></span></div>
+      <h3>Typing Job — ₹2,500 / day from mobile</h3>
+      <p>Copy-paste work, 1 hour a day, daily pay, Gmail contact, WhatsApp-only joining.</p>
+      <div class="sample-meter"><i style="width:82%;background:linear-gradient(90deg,#F59E0B,#EA580C)"></i></div>
+      <div class="meta"><span>Daily earnings</span><span>Copy-paste role</span><span>WhatsApp only</span></div>
+      <div class="try"><span>Load &amp; analyse →</span><b>WFH SCAM</b></div>
+    </button>
+
+    <button class="sample imp" onclick="loadSample('impersonation')">
+      <div class="sample-visual"><span class="sample-icon si-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-3.6 4.5-5 8-5s6.5 1.4 8 5"/><path d="M19 3.5 20.5 5 19 6.5 17.5 5z"/></svg></span><span class="tag b">Impersonation</span><span class="sample-score"><b style="color:#DC2626">High</b><span>risk</span></span></div>
+      <h3>“Amazon India” — Selected, pay deposit</h3>
+      <p>Uses a big brand name but a Gmail address, WhatsApp only, asks for laptop deposit + IDs.</p>
+      <div class="sample-meter"><i style="width:92%;background:linear-gradient(90deg,#DC2626,#991B1B)"></i></div>
+      <div class="meta"><span>Brand misuse</span><span>Free email</span><span>Security deposit</span></div>
+      <div class="try"><span>Load &amp; analyse →</span><b>IMPERSONATION</b></div>
+    </button>
+
+    <button class="sample task" onclick="loadSample('task')">
+      <div class="sample-visual"><span class="sample-icon si-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></span><span class="tag pk">Task scam</span><span class="sample-score"><b style="color:#EA580C">High</b><span>risk</span></span></div>
+      <h3>Part-time Tasks — Like videos, earn daily</h3>
+      <p>Like / review tasks on Telegram, daily UPI pay, prepaid task fee to unlock higher income.</p>
+      <div class="sample-meter"><i style="width:88%;background:linear-gradient(90deg,#EA580C,#DC2626)"></i></div>
+      <div class="meta"><span>Task scam</span><span>Prepaid fee</span><span>Telegram only</span></div>
+      <div class="try"><span>Load &amp; analyse →</span><b>TASK SCAM</b></div>
+    </button>
+
+    <button class="sample susp" onclick="loadSample('suspicious')">
+      <div class="sample-visual"><span class="sample-icon si-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v5M12 17.5v.5"/></svg></span><span class="tag s">Suspicious</span><span class="sample-score"><b style="color:var(--amber-bright)">Mid</b><span>risk</span></span></div>
+      <h3>Marketing Executive — BrightReach</h3>
+      <p>Work from home · Gmail + WhatsApp, vague role, “urgent hiring”, high pay for 3–4 hrs/day.</p>
+      <div class="sample-meter"><i style="width:52%;background:linear-gradient(90deg,#F59E0B,#F97316)"></i></div>
+      <div class="meta"><span>Vague JD</span><span>Urgency</span><span>Free email</span></div>
+      <div class="try"><span>Load &amp; analyse →</span><b>SUSPICIOUS</b></div>
+    </button>
+  </div>
+
+  <div class="analyzer">
+    <!-- FORM -->
+    <section class="card" aria-label="Job posting input">
+      <h2>Paste a job posting</h2>
+      <p class="sub">Fill what you have — even a partial posting can be analysed. More fields filled = clearer breakdown.</p>
+
+      <label for="f-title">Job title</label>
+      <input id="f-title" placeholder="e.g. Data Entry Operator, Software Developer…" autocomplete="off">
+
+      <div class="row2">
+        <div>
+          <label for="f-company">Company name</label>
+          <input id="f-company" placeholder="e.g. ABC Technologies Pvt Ltd" autocomplete="off">
+        </div>
+        <div>
+          <label for="f-location">Location</label>
+          <input id="f-location" placeholder="e.g. Bengaluru / Work from home" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="row2">
+        <div>
+          <label for="f-salary">Salary mentioned</label>
+          <input id="f-salary" placeholder="e.g. ₹30,000/month or 6 LPA" autocomplete="off">
+        </div>
+        <div>
+          <label for="f-contact">Contact info (email / phone / website)</label>
+          <input id="f-contact" placeholder="e.g. hr@company.com, 98XXXXXXXX" autocomplete="off">
+        </div>
+      </div>
+
+      <label for="f-desc">Full job description</label>
+      <textarea id="f-desc" placeholder="Paste the complete posting here — responsibilities, requirements, how to apply, any fees or documents asked for…"></textarea>
+
+      <div class="actions">
+        <button class="btn btn-primary" onclick="analyse()">Analyse this posting</button>
+        <button class="btn btn-ghost" onclick="clearForm()">Clear</button>
+      </div>
+      <div class="hint"><b>Try this:</b> load the genuine sample, then change only the email to a Gmail address and re-analyse. Watch that one signal add +12 and appear in the contribution breakdown — that’s how each feature moves the score.</div>
+    </section>
+
+    <!-- RESULT / DASHBOARD -->
+    <section class="card" aria-label="Analysis result" id="result-card">
+      <div id="result-empty" class="result-empty">
+        <div class="shield"><svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5"/></svg></div>
+        <h2 style="margin:0 0 6px">Your dashboard is ready</h2>
+        <p style="margin:0;max-width:36ch;margin-inline:auto">Load a sample above or paste your own posting and press <b>Analyse</b>. You’ll get the score, meter, per-signal breakdown, plain-language verdict and a what-to-do-next checklist here.</p>
+        <div class="kpis" style="text-align:left;margin-top:20px">
+          <div class="kpi"><span>Score</span><b>— / 100</b><small>Risk meter + gauge</small></div>
+          <div class="kpi"><span>Breakdown</span><b>Per-signal</b><small>Points &amp; bar for each flag</small></div>
+          <div class="kpi"><span>Verdict</span><b>Explained</b><small>In plain language</small></div>
+          <div class="kpi"><span>Next steps</span><b>Checklist</b><small>What to do for this verdict</small></div>
+        </div>
+      </div>
+
+      <div id="result-body" style="display:none">
+        <div class="verdict-head">
+          <div class="gauge">
+            <svg viewBox="0 0 188 188" role="img" aria-label="Risk gauge">
+              <defs><linearGradient id="gaugeGrad" x1="0" y1="0" x2="188" y2="188"><stop offset="0" stop-color="#22C55E"/><stop offset=".5" stop-color="#F59E0B"/><stop offset="1" stop-color="#EF4444"/></linearGradient></defs>
+              <circle cx="94" cy="94" r="80" fill="none" stroke="var(--surface2)" stroke-width="15"/>
+              <circle cx="94" cy="94" r="80" fill="none" stroke="url(#gaugeGrad)" stroke-width="4" opacity=".28" stroke-dasharray="502.6" stroke-dashoffset="0"/>
+              <circle id="gauge-arc" cx="94" cy="94" r="80" fill="none" stroke="var(--green)" stroke-width="15" stroke-linecap="round" stroke-dasharray="502.6" stroke-dashoffset="502.6" style="transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1), stroke .3s"/>
+            </svg>
+            <div class="num"><b id="score-num">0</b><span>Risk score</span><small>out of 100</small></div>
+          </div>
+          <div style="flex:1;min-width:210px">
+            <span class="verdict-badge" id="verdict-badge">—</span>
+            <div class="verdict-title" id="verdict-title">—</div>
+            <p class="verdict-desc" id="verdict-desc">—</p>
+          </div>
+        </div>
+
+        <!-- Dashboard KPIs -->
+        <div class="kpis" id="kpi-row">
+          <div class="kpi"><span>Signals triggered</span><b id="kpi-signals">—</b><small id="kpi-signals-sub">of 13 checked</small></div>
+          <div class="kpi"><span>Strongest risk driver</span><b id="kpi-top" style="font-size:15px;line-height:1.3">—</b><small id="kpi-top-sub">Highest points</small></div>
+          <div class="kpi"><span>Positive signals</span><b id="kpi-pos" class="green">—</b><small>Points subtracted for genuine signs</small></div>
+          <div class="kpi"><span>Description</span><b id="kpi-words">—</b><small id="kpi-words-sub">Detail level matters</small></div>
+        </div>
+
+        <!-- Risk meter -->
+        <div class="meter-wrap">
+          <div class="meter" aria-hidden="true">
+            <i style="background:linear-gradient(90deg,#22C55E,#84CC16);width:31%;border-radius:999px 0 0 999px"></i><i style="background:linear-gradient(90deg,#F59E0B,#F97316);width:35%"></i><i style="background:linear-gradient(90deg,#F97316,#EF4444);width:34%;border-radius:0 999px 999px 0"></i>
+            <div class="meter-marker" id="meter-marker" style="left:0%"></div>
+          </div>
+          <div class="meter-labels"><span><b>0–30</b> Genuine</span><span><b>31–65</b> Suspicious</span><span><b>66–100</b> Fake</span></div>
+        </div>
+
+        <!-- Plain-language why -->
+        <div class="why-box" id="why-box">
+          <h3>Why this verdict? In plain words</h3>
+          <p id="why-text">—</p>
+        </div>
+
+        <!-- Contribution breakdown -->
+        <div class="breakdown" id="breakdown-box">
+          <h3>Risk breakdown — how each signal contributed</h3>
+          <p>Bar length = share of total risk points. Red = high-risk, amber = warning, green = genuine signal that lowered the score.</p>
+          <div class="contrib" id="contrib-list"></div>
+          <p id="contrib-total" style="margin-top:12px;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700"></p>
+        </div>
+
+        <!-- Flags detail -->
+        <div class="flags">
+          <h3>Signal details — what was found &amp; why it matters</h3>
+          <div id="flags-list" style="display:grid;gap:10px"></div>
+        </div>
+
+        <div class="recommend" id="recommend-box"></div>
+
+        <!-- Checklist -->
+        <div class="checklist-box" id="checklist-box">
+          <h3 id="checklist-title">What to do next</h3>
+          <p id="checklist-sub">Follow these steps for this verdict — in order.</p>
+          <ul class="checklist" id="checklist-list"></ul>
+          <div class="report-links" id="report-links"></div>
+        </div>
+
+      </div>
+    </section>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <p class="section-label">How it works — posting in, risk score out</p>
+  <div class="steps">
+    <div class="step"><div class="n">STEP 01</div><h3>Posting in</h3><p>Title, company, salary, contact and description — the same fields a student copies from WhatsApp, Telegram or a job portal.</p></div>
+    <div class="step"><div class="n">STEP 02</div><h3>Feature extraction</h3><p>Text is scanned for 13 fraud features: fee demands, free-email domains, urgency words, salary realism, description quality and more.</p></div>
+    <div class="step"><div class="n">STEP 03</div><h3>Weighted scoring</h3><p>Each red flag adds points, each genuine signal subtracts points. Strong signals (asking for money) weigh far more than weak ones.</p></div>
+    <div class="step"><div class="n">STEP 04</div><h3>Verdict + next steps</h3><p>0–30 Genuine, 31–65 Suspicious, 66–100 Fake — with breakdown, plain-language reason and a checklist so you know what to do.</p></div>
+  </div>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Features the detector uses</h2>
+      <p class="sub">Two families: <b>text features</b> from the description, and <b>metadata features</b> from contact &amp; salary fields. All 13 are rule-based checks.</p>
+      <table>
+        <tr><th>Feature</th><th>What it catches</th></tr>
+        <tr><td>Payment demand</td><td>“Registration fee”, “security deposit”, UPI payment before joining</td></tr>
+        <tr><td>Document demand</td><td>Aadhaar, PAN, bank details or OTP asked before any offer letter</td></tr>
+        <tr><td>Email domain</td><td>Recruiter using Gmail/Yahoo instead of a company domain</td></tr>
+        <tr><td>Contact channel</td><td>WhatsApp / Telegram-only hiring, personal mobile numbers</td></tr>
+        <tr><td>Salary realism</td><td>Pay far above market for the role, or huge pay for 1–2 hours of work</td></tr>
+        <tr><td>Selection promise</td><td>“No interview”, “direct joining”, “100% selection guaranteed”</td></tr>
+        <tr><td>Urgency language</td><td>“Urgent hiring”, “limited seats”, “join today only”</td></tr>
+        <tr><td>Description quality</td><td>Very short / vague JD with no skills, duties or qualifications</td></tr>
+        <tr><td>Writing quality</td><td>Excessive CAPS, “!!!”, emoji spam — rare in real HR postings</td></tr>
+        <tr><td>Company verifiability</td><td>No location, no website, company name that appears nowhere else</td></tr>
+        <tr><td>Scam role pattern</td><td>High-paid “data entry / copy-paste / form filling” work from home on a mobile</td></tr>
+        <tr><td>Daily-earning promise</td><td>“Earn ₹X daily / weekly from your phone” instead of a monthly payroll salary</td></tr>
+        <tr><td>Missing contact</td><td>No email, portal link or address given at all — nothing to verify</td></tr>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Scoring weights</h2>
+      <p class="sub">Rule-based weights, set from how strongly each signal separates real postings from known scams. Genuine signals subtract points. This is not a trained ML model — every weight is visible here.</p>
+      <table class="score-table">
+        <tr><th>Signal</th><th>Points</th></tr>
+        <tr><td>Asks for money / fee / deposit</td><td style="color:var(--red)">+30</td></tr>
+        <tr><td>Asks for bank / Aadhaar / OTP upfront</td><td style="color:var(--red)">+25</td></tr>
+        <tr><td>Unrealistic salary for the role</td><td style="color:var(--red)">+20</td></tr>
+        <tr><td>“Earn daily / weekly from mobile” promise</td><td style="color:var(--red)">+18</td></tr>
+        <tr><td>No interview / guaranteed selection</td><td>+15</td></tr>
+        <tr><td>Classic scam role pattern (paid data-entry / copy-paste)</td><td>+15</td></tr>
+        <tr><td>Free email (Gmail / Yahoo) as official contact</td><td>+12</td></tr>
+        <tr><td>WhatsApp / Telegram-only contact</td><td>+12</td></tr>
+        <tr><td>Vague or very short description</td><td>+12</td></tr>
+        <tr><td>No verifiable company details</td><td>+10</td></tr>
+        <tr><td>Urgency / pressure language</td><td>+8</td></tr>
+        <tr><td>No contact information at all</td><td>+8</td></tr>
+        <tr><td>Spam-style writing (CAPS, “!!!”)</td><td>+6</td></tr>
+        <tr><th colspan="2" style="padding-top:16px">Genuine signals (subtract)</th></tr>
+        <tr><td>Company-domain email matching company name</td><td style="color:var(--green)">−10</td></tr>
+        <tr><td>Detailed JD with skills &amp; requirements</td><td style="color:var(--green)">−8</td></tr>
+        <tr><td>Real selection process described</td><td style="color:var(--green)">−6</td></tr>
+        <tr><td>Office location + website both given</td><td style="color:var(--green)">−4</td></tr>
+      </table>
+      <p class="hint" style="margin-top:14px">Final score is clamped to <b>0–100</b>. One critical flag (money demand) can never be fully cancelled out by good formatting — just like in real life.</p>
+    </section>
+  </div>
+
+  <!-- VIVA -->
+  <p class="section-label">Interview / viva prep — explain it in simple terms</p>
+
+  <div class="pitch">
+    <h3>Your 30-second pitch</h3>
+    <p>“Sir/Ma’am, my project is a Fake Job Posting Detector. Students receive many job offers on WhatsApp and Telegram, and a large number are scams that ask for registration fees or personal documents. My system takes a job posting as input, extracts fraud features from its text and contact details — like fee demands, free-email addresses and unrealistic salary — and gives each feature a weighted score. The total becomes a risk score out of 100, with a Genuine, Suspicious or Fake verdict and an explanation for every red flag, so the user understands why a posting is dangerous.”</p>
+    <button class="btn" onclick="copyPitch()">Copy this pitch</button>
+  </div>
+
+  <details>
+    <summary>Rule-based or Machine Learning — which one is this?</summary>
+    <p>This demo uses a <b>transparent rule-based scoring engine</b>: every feature has a fixed weight, so any verdict can be fully explained — important when you are warning a user about a scam. The same features are exactly what an ML version would learn from data: with a labelled dataset, a classifier like <b>Logistic Regression or Random Forest on TF-IDF text features</b> learns the weights automatically instead of a human setting them. In the viva, say: <i>“The rule-based version is my baseline and is explainable; the ML version is the extension.”</i> Do not claim this page is a trained ML model — it isn’t, and there is no accuracy number for it.</p>
+  </details>
+
+  <details>
+    <summary>What data would you train / test it on?</summary>
+    <p>The standard public dataset for this problem is the <b>Kaggle “Fake Job Postings” dataset</b> (originally from the University of the Aegean): about <b>17,880 real job postings, of which roughly 866 are labelled fraudulent</b>. Each row has title, company, location, description, requirements, salary and a fraud label. The class imbalance (~5% fake) is itself a viva point: you handle it with class weights or SMOTE, and you judge the model with <b>precision, recall and F1-score — not plain accuracy</b>, because missing a scam (false negative) costs the victim money.</p>
+  </details>
+
+  <details>
+    <summary>How does the text analysis actually work?</summary>
+    <ul>
+      <li><b>Keyword &amp; pattern matching:</b> curated scam phrases (“registration fee”, “no interview”, “earn daily”) and regex patterns for emails, phone numbers, UPI IDs and salary figures.</li>
+      <li><b>Domain check:</b> the contact email’s domain is compared with the company name — a mismatch or a free provider (Gmail/Yahoo) raises risk.</li>
+      <li><b>Salary parsing:</b> amounts are normalised (per week / month / year, LPA) and compared against realistic ranges for the role.</li>
+      <li><b>Quality signals:</b> description length, presence of skills/qualifications/interview steps, ALL-CAPS ratio and punctuation spam.</li>
+      <li><b>ML extension:</b> TF-IDF converts the description into word-importance numbers; the classifier learns which words predict fraud.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>What are the limitations? (Examiners love this question)</summary>
+    <ul>
+      <li>A well-written scam with a copied real JD can score low — text alone cannot verify that a company actually exists. The next step is checking the company against external sources (official website, MCA / LinkedIn presence).</li>
+      <li>Rule weights are set by judgement; an ML model trained on more data would calibrate them better.</li>
+      <li>Scammers change wording over time, so the phrase list and training data need periodic updates.</li>
+      <li>It flags <b>risk</b>, it does not prove fraud — a “Suspicious” verdict means verify independently before sharing documents or money.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>Future scope — what would you add next?</summary>
+    <ul>
+      <li>Train the ML classifier (TF-IDF + Logistic Regression / BERT embeddings) and compare it against the rule-based baseline.</li>
+      <li>A browser extension / WhatsApp-forward checker so students can verify a posting where they receive it.</li>
+      <li>Company verification via website and domain-age lookup.</li>
+      <li>Hindi / Hinglish scam phrase support, since many fake postings targeting Indian students are not in formal English.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>Quick-fire viva answers</summary>
+    <ul>
+      <li><b>Why is this a real problem?</b> — Fake recruiters target freshers, collect “fees” and personal documents, then disappear; document misuse can lead to identity fraud.</li>
+      <li><b>Why not just use ChatGPT?</b> — A dedicated detector is free, instant, works offline, and gives a consistent, explainable score; an LLM’s answer varies and can’t be evaluated with precision/recall.</li>
+      <li><b>Most important feature?</b> — Payment demand. Legitimate employers never charge candidates to join, so it carries the highest weight (+30).</li>
+      <li><b>False positive vs false negative?</b> — A false negative (scam marked genuine) is worse here, so thresholds are set conservatively: borderline postings land in “Suspicious”, not “Genuine”.</li>
+    </ul>
+  </details>
+
+  <footer>
+    <span><b>Fake Job Posting Detector</b> — Rule-based engine · 13 signals · Runs 100% in the browser · No API key, no data leaves this page</span>
+    <span>Flags risk, does not prove fraud — always verify on the company’s official website.</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast">Pitch copied — ready to paste</div>
+
+<script>
+var SAMPLES = {
+  genuine: {
+    title: "Data Analyst",
+    company: "NexGen Analytics Pvt. Ltd.",
+    location: "Pune, Maharashtra (Hybrid)",
+    salary: "₹4.5 – 6.5 LPA",
+    contact: "careers@nexgenanalytics.in | www.nexgenanalytics.in",
+    desc: "NexGen Analytics Pvt. Ltd. is hiring a Data Analyst for our Pune office.\n\nResponsibilities:\n- Analyse business data using SQL and Python (Pandas) to identify trends and insights\n- Build and maintain dashboards in Power BI for weekly business reviews\n- Clean, validate and prepare datasets from multiple sources\n- Present findings and reports to stakeholders\n\nRequirements:\n- B.Tech / B.Sc in Computer Science, Statistics or related field (2024–2026 batch)\n- Strong SQL and Microsoft Excel skills; Power BI preferred\n- Good communication and problem-solving skills\n\nSelection process: Aptitude test, followed by a technical interview and an HR round at our Pune office. Offer letter will be issued on company letterhead after document verification. No fee is charged at any stage of recruitment."
+  },
+  suspicious: {
+    title: "Marketing Executive — Work From Home",
+    company: "BrightReach Solutions",
+    location: "Work from home",
+    salary: "₹35,000 – 50,000 per month + incentives",
+    contact: "brightreach.hr88@gmail.com | WhatsApp: 98765 43210",
+    desc: "URGENT HIRING!! Golden opportunity for students and freshers. Work from home, flexible hours, only 3-4 hours daily work. Promote our company products on social media and earn attractive income with incentives. No experience needed, training will be provided. Limited seats available, join immediately. Interested candidates WhatsApp your name and city. Hurry, offer valid for today only!"
+  },
+  fake: {
+    title: "Data Entry Operator — Earn From Mobile",
+    company: "Shree Enterprises",
+    location: "",
+    salary: "₹45,000 per week",
+    contact: "shreejobs2024@gmail.com | Telegram: @shreejobs",
+    desc: "EARN ₹45,000 PER WEEK FROM HOME!!! Simple copy paste and form filling work, only 2 hours daily from your mobile. No interview, direct selection, 100% joining guaranteed for everyone. Students, housewives, anyone can join.\n\nTo start, pay registration fee of ₹1,500 only on UPI and send screenshot. Also send your Aadhaar card photo, PAN card and bank account details for salary credit. Limited seats, join today only otherwise seat will be given to another candidate. Contact on Telegram immediately!!!"
+  },
+  wfh: {
+    title: "Work From Home Typing Job — No Experience Needed",
+    company: "QuickEarn Solutions",
+    location: "Work from home",
+    salary: "₹2,500 per day",
+    contact: "quickearn.jobs@gmail.com | WhatsApp only: 99887 76655",
+    desc: "Earn ₹2,500 daily from home!! Simple typing and copy paste work from mobile, only 1 hour daily. No experience needed, no interview, direct joining for everyone. Limited seats, hurry join today only. Just WhatsApp your name and city to start earning from tomorrow. Daily payment directly in your bank account!!! Work from home golden opportunity for students and housewives."
+  },
+  impersonation: {
+    title: "Customer Support Executive — Amazon India",
+    company: "Amazon India",
+    location: "",
+    salary: "₹6 – 8 LPA",
+    contact: "amazon.hiring.india@gmail.com | WhatsApp: 91234 56789",
+    desc: "Dear Candidate, You are selected for Amazon India work from home customer support role. No interview required, direct joining tomorrow, 100% selection guaranteed. To confirm your seat pay security deposit of ₹2,999 for laptop and ID card on UPI and share your Aadhaar card, PAN card and bank account details for salary account opening. This offer is urgent, limited seats, join today only otherwise your selection will be cancelled. Contact only on WhatsApp, do not call."
+  },
+  task: {
+    title: "Part Time Online Task Job — Earn Daily",
+    company: "Global TaskHub",
+    location: "Work from home / Remote",
+    salary: "₹3,000 – 5,000 per day",
+    contact: "Telegram: @globaltaskhub_hr",
+    desc: "Earn ₹3000 to ₹5000 daily by doing simple online tasks like liking YouTube videos, giving hotel reviews and following pages. Work from mobile, only 30 minutes daily, no interview, everyone can join, payment daily on UPI. To start, pay a small task fee of ₹500 and complete prepaid tasks to unlock higher income. Hurry limited seats, join Telegram today only!!!"
+  }
+};
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+function loadSample(key){
+  var s = SAMPLES[key];
+  if(!s) return;
+  $('f-title').value = s.title;
+  $('f-company').value = s.company;
+  $('f-location').value = s.location;
+  $('f-salary').value = s.salary;
+  $('f-contact').value = s.contact;
+  $('f-desc').value = s.desc;
+  analyse();
+  $('result-card').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function clearForm(){
+  ['f-title','f-company','f-location','f-salary','f-contact','f-desc'].forEach(function(id){ $(id).value=''; });
+  $('result-body').style.display='none';
+  $('result-empty').style.display='block';
+}
+
+function has(text, patterns){
+  for (var i=0;i<patterns.length;i++){ if (patterns[i].test(text)) return true; }
+  return false;
+}
+
+var CHECKLISTS = {
+  genuine: {
+    title: "What to do next — if it looks genuine",
+    sub: "Low risk does not mean zero checks. Do these before you share anything personal.",
+    cls: "safe",
+    items: [
+      ["Verify the company independently", "Search the company name + official website yourself. Don’t only trust the link in the posting."],
+      ["Apply only via the official channel", "Use the careers page or company-domain email shown on the official site — not a personal WhatsApp number."],
+      ["Confirm the process in writing", "A real employer will share interview steps, office address and an offer letter on letterhead."],
+      ["Never pay if a fee appears later", "If anyone asks for money at any later stage, stop — that changes the verdict completely."],
+      ["Keep records", "Save the posting, emails and offer letter until you have joined and received your first salary."]
+    ]
+  },
+  suspicious: {
+    title: "What to do next — verify before you trust it",
+    sub: "Don’t pay and don’t share documents yet. Verification first, in this order.",
+    items: [
+      ["Check the official website", "Find the company’s real website via Google. Is this same job listed on its careers page? If not, be very cautious."],
+      ["Verify the company", "Search the company on LinkedIn / Google Maps. Check address, reviews and how long it has existed. No presence = red flag."],
+      ["Call the official number — not the posting’s number", "Use the phone number from the official website to confirm the recruiter and role are real."],
+      ["Never pay any fee or deposit", "No registration fee, training fee, laptop deposit or ‘refundable’ security amount — for any reason."],
+      ["Don’t share Aadhaar / PAN / bank details yet", "Share ID proofs only after a written offer letter, during formal onboarding."],
+      ["Ask for everything in writing", "Role, salary, joining date and offer letter on company letterhead before you resign or travel anywhere."]
+    ]
+  },
+  fake: {
+    title: "What to do next — stop & report",
+    sub: "Do not engage further. Protect your money, documents and others who may get the same message.",
+    items: [
+      ["Stop replying & block the contact", "Don’t argue or try to ‘test’ them. Block the number / Telegram / WhatsApp account."],
+      ["Never pay — even a small amount", "The first ₹500–₹1,500 is the trap. Once paid, they ask for more or disappear. There is no refund process."],
+      ["Never share documents or OTP", "Do not send Aadhaar, PAN, bank details, photos or any OTP. If you already shared them, monitor your bank and consider reporting."],
+      ["Report the posting", "Report the account inside WhatsApp / Telegram and file a complaint on the National Cyber Crime portal."],
+      ["Warn others", "Forward a warning (not the scam link) to friends / groups who received the same posting."],
+      ["If you already paid", "Save UPI transaction ID & screenshots, inform your bank immediately and file a cybercrime complaint the same day."]
+    ]
+  }
+};
+
+function renderChecklist(verdictKey){
+  var data = CHECKLISTS[verdictKey];
+  $('checklist-title').textContent = data.title;
+  $('checklist-sub').textContent = data.sub;
+  var boxClass = verdictKey==='genuine' ? 'safe' : (verdictKey==='suspicious' ? 'warn' : 'danger');
+  var icon = verdictKey==='genuine' ? '✓' : (verdictKey==='suspicious' ? '!' : '✕');
+  $('checklist-list').innerHTML = data.items.map(function(it){
+    return '<li class="'+boxClass+'"><span class="box">'+icon+'</span><span><b>'+esc(it[0])+' — </b>'+esc(it[1])+'</span></li>';
+  }).join('');
+  if(verdictKey==='fake' || verdictKey==='suspicious'){
+    $('report-links').innerHTML = '<a href="https://cybercrime.gov.in" target="_blank" rel="noopener">Report on cybercrime.gov.in →</a><a href="https://www.consumerhelpline.gov.in" target="_blank" rel="noopener">Consumer Helpline →</a><span style="font-size:12.5px;color:var(--muted);align-self:center">Helpline: 1930 (Cyber Crime)</span>';
+  } else {
+    $('report-links').innerHTML = '<span style="font-size:13px;color:var(--muted)">Tip: Bookmark the company’s official careers page — always apply from there in future.</span>';
+  }
+  // recommend box styling
+  var rec = $('recommend-box');
+  rec.className = 'recommend ' + (verdictKey==='genuine' ? 'safe' : (verdictKey==='suspicious' ? 'warn' : 'danger'));
+}
+
+function analyse(){
+  var title = $('f-title').value.trim();
+  var company = $('f-company').value.trim();
+  var location = $('f-location').value.trim();
+  var salaryRaw = $('f-salary').value.trim();
+  var contact = $('f-contact').value.trim();
+  var desc = $('f-desc').value.trim();
+  var all = (title + ' ' + company + ' ' + location + ' ' + salaryRaw + ' ' + contact + ' ' + desc);
+  var low = all.toLowerCase();
+  var descLow = desc.toLowerCase();
+
+  if (!title && !desc && !contact){
+    showToast('Paste at least a title or description first');
+    return;
+  }
+
+  var flags = [];
+  var score = 0;
+  function add(level, t, why, pts){ flags.push({level:level, title:t, why:why, pts:pts}); score += pts; }
+
+  if (has(low, [/registration fee/, /security deposit/, /training fee/, /joining fee/, /pay.*fee/, /fee of ₹/, /deposit.*₹/, /payment.*before joining/, /pay ₹/, /send.*screenshot.*payment/, /task fee/])) {
+    add('red','Asks for money before joining','Legitimate employers never charge candidates a registration fee, deposit or training fee. Paying this money — usually over UPI — is the single most common job-scam pattern in India.',30);
+  }
+  if (has(low, [/aadhaar/, /aadhar/, /pan card/, /bank account details/, /bank details/, /otp/, /cvv/, /send.*documents.*whatsapp/, /passport.*photo.*before/])) {
+    add('red','Asks for sensitive documents / bank details upfront','Aadhaar, PAN and bank details are only needed after an offer letter, during formal onboarding — never over chat before selection. Sharing them early risks identity and bank fraud.',25);
+  }
+  var salaryFlagged = false;
+  var nums = salaryRaw.replace(/,/g,'').match(/\d+(?:\.\d+)?/g);
+  if (nums){
+    var maxNum = Math.max.apply(null, nums.map(Number));
+    var perWeek = /week|weekly|saptah/.test(salaryRaw.toLowerCase());
+    var perDay = /per day|daily/.test(salaryRaw.toLowerCase());
+    var lpa = /lpa|lakh per annum/.test(salaryRaw.toLowerCase());
+    if ((perWeek && maxNum >= 15000) || (perDay && maxNum >= 3000) || (!perWeek && !perDay && !lpa && maxNum >= 200000) || (lpa && maxNum >= 40)) {
+      salaryFlagged = true;
+      add('red','Unrealistic salary for this kind of role','The promised pay ("' + salaryRaw + '") is far above the market rate for the work described. Scammers use an impossible salary as bait — if the pay sounds too good for the effort, it almost always is.',20);
+    }
+  }
+  if (!salaryFlagged && has(low, [/earn ₹?\s?\d+.*(day|week|hour)/, /daily income/, /earn from mobile/, /earn.*per hour.*(typing|copy|form)/, /earn ₹?\s?\d+.*daily/])) {
+    add('red','“Earn daily / weekly from mobile” promise','Real jobs pay a monthly salary through payroll. “Earn ₹X daily from your phone” phrasing is a signature line of work-from-home scams.',18);
+  }
+  if (has(low, [/no interview/, /direct selection/, /direct joining/, /100%.*(selection|joining|guaranteed)/, /selection guaranteed/, /everyone.*selected/, /no exam/])) {
+    add('red','No interview — selection “guaranteed”','Every genuine employer screens candidates. A promise that everyone is selected without any interview or test means there is no real job behind the posting.',15);
+  }
+  if (has((title+' '+descLow), [/data entry/, /copy paste/, /copy-paste/, /form filling/, /typing job/, /captcha/, /typing.*work/, /online task/]) && (has(low,[/work from home/,/from home/,/mobile/,/per week/,/per day/,/daily/,/telegram/]))) {
+    add('amber','Classic scam role pattern: paid “data entry / copy-paste / tasks” from home','Data-entry, copy-paste, typing and simple online-task “jobs” with high home-based pay are the most frequently reported fake-job categories. Genuine roles pay modest monthly salaries through companies, not daily cash promises.',15);
+  }
+  var emailMatch = contact.match(/[\w.\-]+@([\w.\-]+)/) || low.match(/[\w.\-]+@([\w.\-]+)/);
+  var freeDomains = ['gmail.com','yahoo.com','yahoo.in','hotmail.com','outlook.com','rediffmail.com'];
+  var emailDomain = emailMatch ? emailMatch[1].toLowerCase() : null;
+  var domainMatchesCompany = false;
+  if (emailDomain && freeDomains.indexOf(emailDomain) === -1 && company){
+    var compKey = company.toLowerCase().replace(/[^a-z]/g,'').slice(0,6);
+    if (compKey && emailDomain.replace(/[^a-z]/g,'').indexOf(compKey.slice(0,5)) !== -1) domainMatchesCompany = true;
+  }
+  // Impersonation extra check: big brand name but free email
+  var brandMismatch = false;
+  if(emailDomain && freeDomains.indexOf(emailDomain)!==-1 && company){
+    var brands = ['amazon','google','microsoft','tcs','infosys','wipro','flipkart','reliance','hdfc','icici'];
+    var compLow = company.toLowerCase();
+    for(var bi=0; bi<brands.length; bi++){ if(compLow.indexOf(brands[bi])!==-1) brandMismatch = true; }
+  }
+  if (emailDomain && freeDomains.indexOf(emailDomain) !== -1) {
+    var extra = brandMismatch ? ' This is especially serious here: the posting claims to be from “'+company+'” — a large company would never recruit from Gmail. This is a classic impersonation pattern.' : '';
+    add('amber','Recruiter uses a free email address (' + emailDomain + ')','Real companies recruit from their own domain (hr@company.com). A Gmail/Yahoo address means anyone could have created it in two minutes — there is no company behind it that you can verify.'+extra,12);
+  }
+  if (has(low, [/whatsapp/, /telegram/]) && !/www\.|https?:\/\//.test(low)) {
+    add('amber','Hiring only over WhatsApp / Telegram','The entire process runs on chat apps with no official website, portal or office process. Scammers prefer chat apps because accounts are disposable and hard to trace.',12);
+  }
+  var wordCount = desc ? desc.split(/\s+/).filter(Boolean).length : 0;
+  var hasSkills = has(descLow, [/requirement/, /skills/, /qualification/, /experience of/, /responsibilit/, /b\.tech|b\.sc|bachelor|degree|graduate/]);
+  if (wordCount > 0 && wordCount < 60) {
+    add('amber','Description is very short and vague (' + wordCount + ' words)','A real job description lists responsibilities, required skills and qualifications. This posting says almost nothing about the actual work — because there is no real work to describe.',12);
+  } else if (wordCount >= 60 && !hasSkills) {
+    add('amber','No skills, duties or qualifications mentioned','Even in a long text, this posting never states what the job actually involves or who qualifies. Genuine JDs always specify both.',10);
+  }
+  if (!location && !/www\.|https?:\/\//.test(low)) {
+    add('amber','No location and no website — company can’t be verified','There is no office location and no website to check. If you cannot find the company anywhere except this one message, treat the posting as unverified.',10);
+  }
+  if (has(low, [/urgent/, /limited seats/, /hurry/, /join today/, /immediately/, /offer valid.*today/, /last chance/, /only today/])) {
+    add('amber','Pressure & urgency language','“Urgent”, “limited seats”, “join today only” — pressure is used so you pay or share documents before you have time to think or verify.',8);
+  }
+  var letters = desc.replace(/[^A-Za-z]/g,'');
+  var caps = desc.replace(/[^A-Z]/g,'').length;
+  var capsRatio = letters.length ? caps/letters.length : 0;
+  var bangs = (desc.match(/!/g)||[]).length;
+  if ((capsRatio > 0.18 && letters.length > 40) || bangs >= 4) {
+    add('amber','Spam-style writing: CAPS and “!!!” everywhere','Professional HR postings do not shout in capital letters or use repeated exclamation marks. This style is copied from scam forwards.',6);
+  }
+  if (!contact) {
+    add('amber','No contact information provided','A genuine posting always says how to apply — an official email, portal link or office address. Missing contact details means there is nothing to verify.',8);
+  }
+
+  var positives = [];
+  if (domainMatchesCompany) positives.push({title:'Company-domain email matches the company', why:'The contact email is on the company’s own domain, which only the real organisation can create — a strong authenticity signal.', pts:-10});
+  if (wordCount >= 120 && hasSkills) positives.push({title:'Detailed JD with responsibilities & requirements', why:'The posting clearly lists the work, the skills needed and the qualifications — scammers rarely write this level of genuine detail.', pts:-8});
+  if (has(descLow, [/selection process/, /aptitude test/, /offer letter/, /technical interview/, /hr round/]) && !has(descLow, [/no interview/, /direct selection/, /direct joining/])) positives.push({title:'A real selection process is described', why:'Mentioning tests, interview rounds and a formal offer letter matches how legitimate hiring actually works.', pts:-6});
+  if (location && /www\.|https?:\/\//.test(low)) positives.push({title:'Office location and website both given', why:'A physical location plus a website means the company can be independently verified before applying.', pts:-4});
+  positives.forEach(function(p){ flags.push({level:'green', title:p.title, why:p.why, pts:p.pts}); score += p.pts; });
+
+  var rawScore = score;
+  score = Math.max(0, Math.min(100, Math.round(score)));
+
+  var verdict, badgeClass, titleText, descText, color, recommend, verdictKey;
+  if (score <= 30) {
+    verdict='GENUINE'; verdictKey='genuine'; badgeClass='vb-genuine'; color='var(--green)';
+    titleText='Looks genuine — low risk';
+    descText='Few or no fraud signals found. The posting behaves like a real employer’s listing.';
+    recommend='<b>Recommended action</b>Apply through the official channel given. Still do the normal checks in the checklist below — and never pay any fee if one is asked later.';
+  } else if (score <= 65) {
+    verdict='SUSPICIOUS'; verdictKey='suspicious'; badgeClass='vb-suspicious'; color='var(--amber-bright)';
+    titleText='Suspicious — verify before you trust it';
+    descText='Several warning signs are present. This may be a scam, an MLM-style scheme, or just a poorly written real posting — do not proceed without verifying.';
+    recommend='<b>Recommended action</b>Do NOT share documents or pay anything yet. Search the company on Google/LinkedIn, check its official website, and insist on an offer letter on letterhead before sharing any ID proof.';
+  } else {
+    verdict='FAKE'; verdictKey='fake'; badgeClass='vb-fake'; color='var(--red)';
+    titleText='Almost certainly fake — do not engage';
+    descText='This posting shows the classic pattern of a job scam. Victims typically lose a “registration fee” or have their documents misused.';
+    recommend='<b>Recommended action</b>Do not pay any money, do not send Aadhaar / PAN / bank details, and stop replying. Report the account and warn others — see the checklist below.';
+  }
+
+  $('result-empty').style.display='none';
+  $('result-body').style.display='block';
+  var badge = $('verdict-badge');
+  badge.textContent = verdict + ' · Risk ' + score + '/100';
+  badge.className = 'verdict-badge ' + badgeClass;
+  $('verdict-title').textContent = titleText;
+  $('verdict-desc').textContent = descText;
+  $('recommend-box').innerHTML = recommend;
+
+  // KPIs
+  var riskFlags = flags.filter(function(f){ return f.pts>0; });
+  var posFlags = flags.filter(function(f){ return f.pts<0; });
+  var totalRiskPts = riskFlags.reduce(function(a,f){return a+f.pts;},0);
+  var totalPosPts = posFlags.reduce(function(a,f){return a+f.pts;},0);
+  var topFlag = riskFlags.slice().sort(function(a,b){return b.pts-a.pts;})[0];
+  $('kpi-signals').innerHTML = riskFlags.length + ' <small style="font-size:13px;color:var(--muted)">/ 13</small>';
+  $('kpi-signals').className = riskFlags.length>=5 ? 'red' : (riskFlags.length>=2 ? 'amber' : 'green');
+  $('kpi-signals-sub').textContent = riskFlags.length===0 ? 'No risk signals fired' : riskFlags.length + ' risk signal(s) fired';
+  $('kpi-top').textContent = topFlag ? topFlag.title : 'None';
+  $('kpi-top-sub').textContent = topFlag ? '+'+topFlag.pts+' points — biggest driver' : 'No driver';
+  $('kpi-pos').textContent = posFlags.length + ' (' + totalPosPts + ' pts)';
+  $('kpi-words').textContent = wordCount + ' words';
+  $('kpi-words-sub').textContent = wordCount>=120 ? 'Detailed description' : (wordCount>=60 ? 'Moderate detail' : 'Very short / vague');
+
+  // Meter marker
+  setTimeout(function(){ $('meter-marker').style.left = score + '%'; }, 40);
+
+  // Why in plain words
+  var whyText = '';
+  if(verdictKey==='genuine'){
+    if(posFlags.length){
+      whyText = 'This scored <b>'+score+'/100</b> because it shows genuine hiring behaviour: ' + posFlags.map(function(f){return f.title.toLowerCase();}).join(', ') + '. ' + (riskFlags.length ? 'Only '+riskFlags.length+' minor warning(s) appeared, worth '+totalRiskPts+' points, which the genuine signals outweighed.' : 'None of the 13 fraud signals matched strongly.') + ' In simple words: a real company wrote a proper job description and gave you a way to verify them.';
+    } else {
+      whyText = 'This scored <b>'+score+'/100</b> because none of the major fraud patterns — fee demands, document demands, unrealistic pay or guaranteed selection — were found. It looks low-risk, but always verify on the official website before applying.';
+    }
+  } else if(verdictKey==='suspicious'){
+    whyText = 'This scored <b>'+score+'/100</b> — in the middle zone. The biggest reasons are: ' + riskFlags.slice(0,3).map(function(f){return '<b>'+esc(f.title)+' (+'+f.pts+')</b>';}).join(', ') + '. That combination is common in scams, but also appears in poorly written real postings and commission-only schemes. In simple words: <b>don’t trust it yet, and don’t distrust it blindly — verify it first</b> using the checklist below.';
+  } else {
+    whyText = 'This scored <b>'+score+'/100</b> because it combines several high-risk patterns at once: ' + riskFlags.slice(0,3).map(function(f){return '<b>'+esc(f.title)+' (+'+f.pts+')</b>';}).join(', ') + (riskFlags.length>3 ? ', plus '+(riskFlags.length-3)+' more warning(s)' : '') + '. Real employers don’t behave like this — especially asking for money or ID documents before any interview or offer letter. In simple words: <b>this follows the exact script scammers use to take fees and misuse documents.</b>';
+  }
+  $('why-text').innerHTML = whyText;
+
+  // Contribution breakdown
+  var sortedForBar = flags.slice().sort(function(a,b){ return Math.abs(b.pts)-Math.abs(a.pts); });
+  var maxAbs = sortedForBar.length ? Math.max.apply(null, sortedForBar.map(function(f){return Math.abs(f.pts);})) : 1;
+  var denom = totalRiskPts > 0 ? totalRiskPts : 1;
+  if(!flags.length){
+    $('contrib-list').innerHTML = '<p style="color:var(--muted);font-size:14px;margin:0">No signals fired — neither risk nor genuine signals were strong enough to list. Score stays at '+score+'/100.</p>';
+    $('contrib-total').textContent = 'Total: 0 risk points − 0 genuine points = '+score+'/100';
+  } else {
+    $('contrib-list').innerHTML = sortedForBar.map(function(f){
+      var pctOfMax = Math.round(Math.abs(f.pts)/maxAbs*100);
+      var share = f.pts>0 ? Math.round(f.pts/denom*100)+'% of risk' : 'lowers score';
+      var ptsLabel = (f.pts>0?'+':'')+f.pts+' pts · '+share;
+      return '<div class="contrib-row"><span class="label">'+esc(f.title)+'</span><span class="pts" style="color:var(--'+(f.level==='red'?'red':f.level==='green'?'green':'amber-bright')+')">'+ptsLabel+'</span><div class="bar-track"><div class="bar-fill '+f.level+'" style="width:'+pctOfMax+'%"></div></div></div>';
+    }).join('');
+    $('contrib-total').textContent = 'Math: '+totalRiskPts+' risk points '+(totalPosPts<0 ? '− '+Math.abs(totalPosPts)+' genuine points ' : '')+'= '+rawScore+' → clamped to '+score+'/100';
+  }
+
+  // Gauge
+  var arc = $('gauge-arc');
+  arc.style.stroke = color;
+  var circumference = 502.6;
+  arc.style.strokeDashoffset = circumference;
+  setTimeout(function(){ arc.style.strokeDashoffset = circumference * (1 - score/100); }, 30);
+  var numEl = $('score-num'); numEl.style.color = color;
+  var dur = 700; var t0 = null;
+  function tick(ts){ if(!t0) t0=ts; var p=Math.min(1,(ts-t0)/dur); numEl.textContent = Math.round(score * (0.2 + 0.8*p*p)); if(p<1) requestAnimationFrame(tick); else numEl.textContent = score; }
+  requestAnimationFrame(tick);
+
+  // Flags detail sorted red > amber > green
+  var list = $('flags-list');
+  var ICONS = {
+    red: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="M12 8v5M12 16.5v.5"/></svg>',
+    amber: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v5M12 17.5v.5"/></svg>',
+    green: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5"/></svg>'
+  };
+  if (!flags.length) {
+    list.innerHTML = '<div class="flag green"><div class="icon">' + ICONS.green + '</div><div><h4>No red flags detected</h4><p>None of the 13 fraud signals matched this posting, and no strong positive signals were found either. Treat a low score as “no warning signs”, not a guarantee.</p></div></div>';
+  } else {
+    var sorted = flags.slice().sort(function(a,b){
+      var rank = function(f){ return f.level==='red'?0:(f.level==='amber'?1:2); };
+      if (rank(a)!==rank(b)) return rank(a)-rank(b);
+      return Math.abs(b.pts)-Math.abs(a.pts);
+    });
+    list.innerHTML = sorted.map(function(f){
+      var icon = ICONS[f.level] || ICONS.amber;
+      var pts = (f.pts>0?'+':'') + f.pts;
+      return '<div class="flag ' + f.level + '"><div class="icon">' + icon + '</div><div style="flex:1"><h4>' + esc(f.title) + '</h4><p>' + esc(f.why) + '</p></div><div class="pts">' + pts + ' pts</div></div>';
+    }).join('');
+  }
+
+  renderChecklist(verdictKey);
+}
+
+function copyPitch(){
+  var text = document.querySelector('.pitch p').textContent;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function(){ showToast('Pitch copied — ready to paste'); }, function(){ showToast('Copy failed — long-press the text to copy'); });
+  } else { showToast('Long-press the pitch text to copy it'); }
+}
+var toastTimer;
+function showToast(msg){
+  var t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2400);
+}
+</script>
+</body>
+</html>
